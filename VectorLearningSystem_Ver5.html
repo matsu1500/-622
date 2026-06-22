@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ベクトル学習システム Ver.5</title>
+<style>
+body{font-family:sans-serif;text-align:center;background:#f5f5f5}
+canvas{border:1px solid #333;background:white}
+#panel,#info{background:white;padding:10px;margin:10px auto;max-width:1100px}
+label{margin-right:12px}
+</style>
+</head>
+<body>
+<h1>ベクトル学習システム Ver.5</h1>
+
+<div id="panel">
+<label><input type="checkbox" id="plus" checked>A+B</label>
+<label><input type="checkbox" id="minus" checked>A-B</label>
+<label><input type="checkbox" id="negb">-B</label>
+<label><input type="checkbox" id="para" checked>平行四辺形</label>
+<label><input type="checkbox" id="unit">単位ベクトル</label>
+<button onclick="resetVec()">リセット</button>
+</div>
+
+<canvas id="cv" width="1000" height="650"></canvas>
+<div id="info"></div>
+
+<script>
+const cv=document.getElementById("cv");
+const ctx=cv.getContext("2d");
+
+const GRID=50;
+const O={x:500,y:300};
+
+let A={x:3,y:2};
+let B={x:2,y:-3};
+let drag=null;
+
+function px(v){return v*GRID;}
+function len(v){return Math.hypot(v.x,v.y);}
+function dot(a,b){return a.x*b.x+a.y*b.y;}
+
+function drawGrid(){
+ ctx.strokeStyle="#ddd";
+ for(let x=0;x<=1000;x+=GRID){
+   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,650);ctx.stroke();
+ }
+ for(let y=0;y<=650;y+=GRID){
+   ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1000,y);ctx.stroke();
+ }
+
+ ctx.strokeStyle="black";
+ ctx.lineWidth=2;
+
+ ctx.beginPath();ctx.moveTo(0,O.y);ctx.lineTo(1000,O.y);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(O.x,0);ctx.lineTo(O.x,650);ctx.stroke();
+}
+
+function arrow(v,color,w=3){
+ const ex=O.x+px(v.x);
+ const ey=O.y-px(v.y);
+
+ ctx.strokeStyle=color;
+ ctx.fillStyle=color;
+ ctx.lineWidth=w;
+
+ ctx.beginPath();
+ ctx.moveTo(O.x,O.y);
+ ctx.lineTo(ex,ey);
+ ctx.stroke();
+
+ const a=Math.atan2(ey-O.y,ex-O.x);
+ const h=12;
+
+ ctx.beginPath();
+ ctx.moveTo(ex,ey);
+ ctx.lineTo(ex-h*Math.cos(a-Math.PI/6),ey-h*Math.sin(a-Math.PI/6));
+ ctx.lineTo(ex-h*Math.cos(a+Math.PI/6),ey-h*Math.sin(a+Math.PI/6));
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillText(`(${v.x},${v.y})`,ex+8,ey-8);
+}
+
+function draw(){
+ ctx.clearRect(0,0,1000,650);
+ drawGrid();
+
+ const P={x:A.x+B.x,y:A.y+B.y};
+ const M={x:A.x-B.x,y:A.y-B.y};
+ const NB={x:-B.x,y:-B.y};
+
+ if(document.getElementById("para").checked){
+   ctx.setLineDash([5,5]);
+   ctx.strokeStyle="gray";
+
+   ctx.beginPath();
+   ctx.moveTo(O.x+px(A.x),O.y-px(A.y));
+   ctx.lineTo(O.x+px(P.x),O.y-px(P.y));
+   ctx.stroke();
+
+   ctx.beginPath();
+   ctx.moveTo(O.x+px(B.x),O.y-px(B.y));
+   ctx.lineTo(O.x+px(P.x),O.y-px(P.y));
+   ctx.stroke();
+
+   ctx.setLineDash([]);
+ }
+
+ arrow(A,"red");
+ arrow(B,"blue");
+
+ if(document.getElementById("plus").checked) arrow(P,"green");
+ if(document.getElementById("minus").checked) arrow(M,"purple");
+ if(document.getElementById("negb").checked) arrow(NB,"orange");
+
+ if(document.getElementById("unit").checked){
+   let la=len(A), lb=len(B);
+   if(la>0) arrow({x:A.x/la,y:A.y/la},"#aa0000",1);
+   if(lb>0) arrow({x:B.x/lb,y:B.y/lb},"#0000aa",1);
+ }
+
+ let ang=0;
+ if(len(A)>0 && len(B)>0){
+   let c=dot(A,B)/(len(A)*len(B));
+   c=Math.max(-1,Math.min(1,c));
+   ang=(Math.acos(c)*180/Math.PI).toFixed(1);
+ }
+
+ document.getElementById("info").innerHTML=`
+ <b>A</b>=(${A.x},${A.y})　|A|=${len(A).toFixed(2)}<br>
+ <b>B</b>=(${B.x},${B.y})　|B|=${len(B).toFixed(2)}<br>
+ <b>A+B</b>=(${P.x},${P.y})<br>
+ <b>A-B</b>=(${M.x},${M.y})<br>
+ <b>内積</b> A・B = ${dot(A,B)}<br>
+ <b>なす角</b> = ${ang}°<br>
+ <b>操作</b>：赤・青ベクトルの先端をドラッグ（格子点に吸着）
+ `;
+}
+
+function resetVec(){
+ A={x:3,y:2};
+ B={x:2,y:-3};
+ draw();
+}
+
+cv.addEventListener("mousedown",e=>{
+ let r=cv.getBoundingClientRect();
+ let x=e.clientX-r.left;
+ let y=e.clientY-r.top;
+
+ let ax=O.x+px(A.x), ay=O.y-px(A.y);
+ let bx=O.x+px(B.x), by=O.y-px(B.y);
+
+ if(Math.hypot(x-ax,y-ay)<15) drag="A";
+ else if(Math.hypot(x-bx,y-by)<15) drag="B";
+});
+
+cv.addEventListener("mousemove",e=>{
+ if(!drag) return;
+
+ let r=cv.getBoundingClientRect();
+ let x=e.clientX-r.left;
+ let y=e.clientY-r.top;
+
+ let gx=Math.round((x-O.x)/GRID);
+ let gy=Math.round((O.y-y)/GRID);
+
+ if(drag==="A"){A.x=gx;A.y=gy;}
+ if(drag==="B"){B.x=gx;B.y=gy;}
+
+ draw();
+});
+
+window.addEventListener("mouseup",()=>drag=null);
+document.querySelectorAll("input").forEach(i=>i.addEventListener("change",draw));
+
+draw();
+</script>
+</body>
+</html>
